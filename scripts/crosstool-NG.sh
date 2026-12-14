@@ -463,8 +463,18 @@ if [ -z "${CT_RESTART}" ]; then
             # Not all tools are available for all platforms, but some are required.
             # TBD do we need these as shell wrappers? exec is slow on Cygwin, and this makes exec twice for each compiler/linker run
             if [ -n "${where}" ]; then
-                CT_DoLog DEBUG "  '${!v}-${tool}' -> '${where}'"
-                printf "#${BANG}${CT_CONFIG_SHELL}\nexec '${where}' \"\${@}\"\n" >"${CT_BUILDTOOLS_PREFIX_DIR}/bin/${!v}-${tool}"
+                launcher=
+                if [ "${CT_USE_CCACHE}" = "y" ]; then
+                    case "${tool}" in
+                        gcc|g++)
+                            launcher=$(CT_Which ccache)
+                            CT_TestAndAbort "CT_USE_CCACHE is set but ccache was not found" -z "${launcher}"
+                            launcher="'${launcher}' "
+                            ;;
+                    esac
+                fi
+                CT_DoLog DEBUG "  '${!v}-${tool}' -> ${launcher}'${where}'"
+                printf "#${BANG}${CT_CONFIG_SHELL}\nexec ${launcher}'${where}' \"\${@}\"\n" >"${CT_BUILDTOOLS_PREFIX_DIR}/bin/${!v}-${tool}"
                 CT_DoExecLog ALL chmod 700 "${CT_BUILDTOOLS_PREFIX_DIR}/bin/${!v}-${tool}"
             else
                 case "${tool}" in
